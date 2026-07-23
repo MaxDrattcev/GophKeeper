@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS entries (
     type VARCHAR(32) NOT NULL,
     payload BYTEA NOT NULL,
     metadata BYTEA,
+    binary_object_key VARCHAR(512),
     version BIGINT NOT NULL DEFAULT 1,
     deleted BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

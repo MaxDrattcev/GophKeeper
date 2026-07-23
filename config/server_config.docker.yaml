@@ -1,0 +1,35 @@
+grpc_address: "localhost:8082"
+
+tls:
+  enabled: false
+  cert_file: "certs/server.crt"
+  key_file: "certs/server.key"
+
+logger:
+  level: "info"
+  format: "text"
+
+database:
+  host: "localhost"
+  port: "5432"
+  user: "gophkeeper"
+  password: "gophkeeper"
+  db_name: "goph_keeper"
+  ssl_mode: "disable"
+  max_conns: 10
+  min_conns: 2
+  max_conn_lifetime: 60
+  max_conn_idle_time: 30
+  path_migration: "file://migrations/postgres"
+
+jwt:
+  secret: "change-me-in-production"
+  access_ttl: 5m
+  refresh_ttl: 30h
+
+minio:
+  endpoint: "localhost:9000"
+  access_key: "minioadmin"
+  secret_key: "minioadmin"
+  bucket: "gophkeeper-binary"
+  use_ssl: false

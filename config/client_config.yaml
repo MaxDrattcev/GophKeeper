@@ -1,0 +1,16 @@
+server:
+  address: "localhost:8082"
+  timeout: 10s
+  tls:
+    enabled: false
+    ca_file: "certs/ca.crt"
+    server_name: "localhost"
+
+storage:
+  db_path: ""
+  files_dir: ""
+  crypto_salt: "gophkeeper-client-salt"
+
+logger:
+  level: "info"
+  format: "text"

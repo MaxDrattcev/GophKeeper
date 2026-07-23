@@ -37,8 +37,9 @@ func main() {
 	if err != nil {
 		stdlog.Fatal("Error connecting to database: ", err)
 	}
+	defer pool.Close()
 
-	application, err := app.NewApp(cfg, log, pool)
+	application, err := app.NewApp(ctx, cfg, log, pool)
 	if err != nil {
 		stdlog.Fatal("failed to create app: ", err)
 	}
@@ -92,6 +93,22 @@ func initConfig(envVar environment.EnvVarServer, flags ServerFlags) (*config.Ser
 	if envVar.DSN != "" {
 		cfg.Postgres.DSN = envVar.DSN
 	}
+	if envVar.MinIOEndpoint != "" {
+		cfg.MinIO.Endpoint = envVar.MinIOEndpoint
+	}
+	if envVar.MinIOAccessKey != "" {
+		cfg.MinIO.AccessKey = envVar.MinIOAccessKey
+	}
+	if envVar.MinIOSecretKey != "" {
+		cfg.MinIO.SecretKey = envVar.MinIOSecretKey
+	}
+	if envVar.MinIOBucket != "" {
+		cfg.MinIO.Bucket = envVar.MinIOBucket
+	}
+	if envVar.MinIOUseSSL != "" {
+		cfg.MinIO.UseSSL = envVar.MinIOUseSSL == "true" || envVar.MinIOUseSSL == "1"
+	}
+	environment.ApplyServerTLS(&cfg.TLS, envVar)
 
 	return cfg, nil
 }

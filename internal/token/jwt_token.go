@@ -1,3 +1,4 @@
+// Package token issues and validates JWT access tokens and refresh tokens.
 package token
 
 import (

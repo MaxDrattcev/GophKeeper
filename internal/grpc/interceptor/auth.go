@@ -2,6 +2,8 @@ package interceptor
 
 import (
 	"context"
+	"strings"
+
 	"github.com/MaxDrattcev/GophKeeper/api/proto/gophkeeper"
 	"github.com/MaxDrattcev/GophKeeper/internal/grpc/authctx"
 	"github.com/MaxDrattcev/GophKeeper/internal/token"
@@ -9,7 +11,6 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
-	"strings"
 )
 
 var publicMethods = map[string]struct{}{
@@ -18,6 +19,7 @@ var publicMethods = map[string]struct{}{
 	gophkeeper.AuthService_Refresh_FullMethodName:  {},
 }
 
+// Auth validates JWT access tokens for unary RPC calls.
 func Auth(tokenService *token.Token) grpc.UnaryServerInterceptor {
 	return func(
 		ctx context.Context,
@@ -28,23 +30,60 @@ func Auth(tokenService *token.Token) grpc.UnaryServerInterceptor {
 		if _, ok := publicMethods[info.FullMethod]; ok {
 			return handler(ctx, req)
 		}
-		if _, ok := publicMethods[info.FullMethod]; ok {
-			return handler(ctx, req)
-		}
-		accessToken, err := extractBearerToken(ctx)
+
+		ctx, err := authenticate(ctx, tokenService)
 		if err != nil {
 			return nil, err
 		}
-		claims, err := tokenService.ParseAccessToken(accessToken)
-		if err != nil {
-			return nil, status.Error(codes.Unauthenticated, "invalid access token")
-		}
-		ctx = authctx.WithUser(ctx, authctx.User{
-			ID:    claims.UserID,
-			Login: claims.Login,
-		})
 		return handler(ctx, req)
 	}
+}
+
+// AuthStream validates JWT access tokens for streaming RPC calls.
+func AuthStream(tokenService *token.Token) grpc.StreamServerInterceptor {
+	return func(
+		srv any,
+		stream grpc.ServerStream,
+		info *grpc.StreamServerInfo,
+		handler grpc.StreamHandler,
+	) error {
+		if _, ok := publicMethods[info.FullMethod]; ok {
+			return handler(srv, stream)
+		}
+
+		ctx, err := authenticate(stream.Context(), tokenService)
+		if err != nil {
+			return err
+		}
+		return handler(srv, &authenticatedStream{
+			ServerStream: stream,
+			ctx:          ctx,
+		})
+	}
+}
+
+type authenticatedStream struct {
+	grpc.ServerStream
+	ctx context.Context
+}
+
+func (s *authenticatedStream) Context() context.Context {
+	return s.ctx
+}
+
+func authenticate(ctx context.Context, tokenService *token.Token) (context.Context, error) {
+	accessToken, err := extractBearerToken(ctx)
+	if err != nil {
+		return nil, err
+	}
+	claims, err := tokenService.ParseAccessToken(accessToken)
+	if err != nil {
+		return nil, status.Error(codes.Unauthenticated, "invalid access token")
+	}
+	return authctx.WithUser(ctx, authctx.User{
+		ID:    claims.UserID,
+		Login: claims.Login,
+	}), nil
 }
 
 func extractBearerToken(ctx context.Context) (string, error) {
@@ -61,9 +100,9 @@ func extractBearerToken(ctx context.Context) (string, error) {
 	if !strings.HasPrefix(authHeader, prefix) {
 		return "", status.Error(codes.Unauthenticated, "invalid authorization format")
 	}
-	token := strings.TrimSpace(strings.TrimPrefix(authHeader, prefix))
-	if token == "" {
+	tokenValue := strings.TrimSpace(strings.TrimPrefix(authHeader, prefix))
+	if tokenValue == "" {
 		return "", status.Error(codes.Unauthenticated, "access token is empty")
 	}
-	return token, nil
+	return tokenValue, nil
 }

@@ -1,0 +1,98 @@
+syntax = "proto3";
+
+package gophkeeper;
+
+option go_package = "github.com/MaxDrattcev/GophKeeper/api/proto/gophkeeper;gophkeeper";
+
+import "google/protobuf/timestamp.proto";
+
+service KeeperService {
+  rpc CreateEntry(CreateEntryRequest) returns (CreateEntryResponse);
+  rpc UpdateEntry(UpdateEntryRequest) returns (UpdateEntryResponse);
+  rpc DeleteEntry(DeleteEntryRequest) returns (DeleteEntryResponse);
+  rpc GetEntry(GetEntryRequest) returns (GetEntryResponse);
+  rpc Sync(SyncRequest) returns (SyncResponse);
+  rpc UploadBinary(stream BinaryChunk) returns (UploadBinaryResponse);
+  rpc DownloadBinary(DownloadBinaryRequest) returns (stream BinaryChunk);
+}
+
+enum EntryType {
+  ENTRY_TYPE_UNSPECIFIED = 0;
+  ENTRY_TYPE_CREDENTIALS = 1;
+  ENTRY_TYPE_TEXT = 2;
+  ENTRY_TYPE_BINARY = 3;
+  ENTRY_TYPE_CARD = 4;
+}
+
+message Entry {
+  string id = 1;
+  EntryType type = 2;
+  bytes payload = 3;
+  bytes metadata = 4;
+  int64 version = 5;
+  bool deleted = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+  string binary_object_key = 9;
+}
+
+message CreateEntryRequest {
+  EntryType type = 1;
+  bytes payload = 2;
+  bytes metadata = 3;
+}
+
+message CreateEntryResponse {
+  Entry entry = 1;
+}
+
+message UpdateEntryRequest {
+  string id = 1;
+  bytes payload = 2;
+  bytes metadata = 3;
+  int64 expected_version = 4;
+}
+
+message UpdateEntryResponse {
+  Entry entry = 1;
+}
+
+message DeleteEntryRequest {
+  string id = 1;
+}
+
+message DeleteEntryResponse {}
+
+message GetEntryRequest {
+  string id = 1;
+}
+
+message GetEntryResponse {
+  Entry entry = 1;
+}
+
+message SyncRequest {
+  google.protobuf.Timestamp since = 1;
+  repeated Entry local_changes = 2;
+}
+
+message SyncResponse {
+  repeated Entry entries = 1;
+  google.protobuf.Timestamp server_time = 2;
+  repeated Entry conflicts = 3;
+  repeated Entry applied = 4;
+  repeated Entry reconciled = 5;
+}
+
+message BinaryChunk {
+  string entry_id = 1;
+  bytes data = 2;
+}
+
+message UploadBinaryResponse {
+  string binary_object_key = 1;
+}
+
+message DownloadBinaryRequest {
+  string entry_id = 1;
+}

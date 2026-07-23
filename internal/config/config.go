@@ -13,9 +13,20 @@ import (
 // ServerConfig contains server settings.
 type ServerConfig struct {
 	GRPCAddress string         `yaml:"grpc_address"`
+	TLS         TLSConfig      `yaml:"tls"`
 	Logger      LoggerConfig   `yaml:"logger"`
 	Postgres    PostgresConfig `yaml:"database"`
 	JWT         JWTConfig      `yaml:"jwt"`
+	MinIO       MinIOConfig    `yaml:"minio"`
+}
+
+// MinIOConfig contains MinIO object storage settings.
+type MinIOConfig struct {
+	Endpoint  string `yaml:"endpoint"`
+	AccessKey string `yaml:"access_key"`
+	SecretKey string `yaml:"secret_key"`
+	Bucket    string `yaml:"bucket"`
+	UseSSL    bool   `yaml:"use_ssl"`
 }
 
 type LoggerConfig struct {
