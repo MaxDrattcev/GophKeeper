@@ -2,9 +2,11 @@ package grpc
 
 import (
 	"context"
+	"errors"
+
 	"github.com/MaxDrattcev/GophKeeper/api/proto/gophkeeper"
 	"github.com/MaxDrattcev/GophKeeper/internal/domain"
-	"github.com/MaxDrattcev/GophKeeper/internal/grpc/dto"
+	"github.com/MaxDrattcev/GophKeeper/internal/domain/models"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"strings"
@@ -26,7 +28,7 @@ func (a *AuthServer) Register(ctx context.Context, req *gophkeeper.RegisterReque
 		return nil, err
 	}
 
-	err := a.userService.Register(ctx, dto.AuthInput{
+	err := a.userService.Register(ctx, models.AuthInput{
 		Login:    req.GetLogin(),
 		Password: req.GetPassword(),
 	})
@@ -34,24 +36,24 @@ func (a *AuthServer) Register(ctx context.Context, req *gophkeeper.RegisterReque
 		return nil, mapError(err)
 	}
 
-	return &gophkeeper.RegisterResponse{}, nil
+	return gophkeeper.RegisterResponse_builder{}.Build(), nil
 }
 
 func (a *AuthServer) Login(ctx context.Context, req *gophkeeper.LoginRequest) (*gophkeeper.LoginResponse, error) {
 	if err := validateAuth(req.GetLogin(), req.GetPassword()); err != nil {
 		return nil, err
 	}
-	tokens, err := a.userService.Login(ctx, dto.AuthInput{
+	tokens, err := a.userService.Login(ctx, models.AuthInput{
 		Login:    req.GetLogin(),
 		Password: req.GetPassword(),
 	})
 	if err != nil {
 		return nil, mapLoginError(err)
 	}
-	return &gophkeeper.LoginResponse{
+	return gophkeeper.LoginResponse_builder{
 		AccessToken:  tokens.AccessToken,
 		RefreshToken: tokens.RefreshToken,
-	}, nil
+	}.Build(), nil
 }
 
 func (a *AuthServer) Refresh(ctx context.Context, req *gophkeeper.RefreshRequest) (*gophkeeper.RefreshResponse, error) {
@@ -63,10 +65,10 @@ func (a *AuthServer) Refresh(ctx context.Context, req *gophkeeper.RefreshRequest
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return &gophkeeper.RefreshResponse{
+	return gophkeeper.RefreshResponse_builder{
 		AccessToken:  tokens.AccessToken,
 		RefreshToken: tokens.RefreshToken,
-	}, nil
+	}.Build(), nil
 }
 
 func validateAuth(login, password string) error {
@@ -79,9 +81,11 @@ func validateAuth(login, password string) error {
 	return nil
 }
 
+const invalidLoginOrPasswordMsg = "invalid login or password"
+
 func mapLoginError(err error) error {
-	if strings.Contains(err.Error(), "invalid password") {
-		return status.Error(codes.Unauthenticated, "invalid login or password")
+	if errors.Is(err, domain.ErrInvalidCredentials) || errors.Is(err, domain.ErrUserNotFound) {
+		return status.Error(codes.Unauthenticated, invalidLoginOrPasswordMsg)
 	}
 	return mapError(err)
 }

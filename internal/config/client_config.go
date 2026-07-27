@@ -82,7 +82,7 @@ func (c *ClientConfig) applyDefaults() error {
 		c.Logger.Format = "text"
 	}
 	if c.Storage.CryptoSalt == "" {
-		c.Storage.CryptoSalt = "gophkeeper-client-salt"
+		return fmt.Errorf("storage.crypto_salt is required")
 	}
 	return nil
 }

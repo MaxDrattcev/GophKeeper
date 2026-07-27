@@ -124,6 +124,9 @@ func setup(ctx context.Context, root string) (cleanup func(), grpcAddr string, e
 			UseSSL:    false,
 		},
 	}
+	if err := config.FinalizeServerConfig(cfg); err != nil {
+		return nil, "", fmt.Errorf("finalize server config: %w", err)
+	}
 
 	pool, err := db.NewConDB(ctx, cfg)
 	if err != nil {
@@ -212,18 +215,18 @@ func registerAndLogin(t *testing.T, login, password string) (access, refresh str
 	t.Helper()
 	ctx := context.Background()
 
-	_, err := env.AuthClient.Register(ctx, &gophkeeper.RegisterRequest{
+	_, err := env.AuthClient.Register(ctx, gophkeeper.RegisterRequest_builder{
 		Login:    login,
 		Password: password,
-	})
+	}.Build())
 	if err != nil {
 		t.Fatalf("register: %v", err)
 	}
 
-	resp, err := env.AuthClient.Login(ctx, &gophkeeper.LoginRequest{
+	resp, err := env.AuthClient.Login(ctx, gophkeeper.LoginRequest_builder{
 		Login:    login,
 		Password: password,
-	})
+	}.Build())
 	if err != nil {
 		t.Fatalf("login: %v", err)
 	}

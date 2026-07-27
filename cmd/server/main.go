@@ -15,12 +15,12 @@ import (
 func main() {
 	flags, err := parseServerFlags()
 	if err != nil {
-		stdlog.Println("failed to parse flags: ", err)
+		stdlog.Fatal("failed to parse flags: ", err)
 	}
 
 	env, err := environment.LoadEnvVarServer()
 	if err != nil {
-		stdlog.Println("failed to load env vars: ", err)
+		stdlog.Fatal("failed to load env vars: ", err)
 	}
 
 	cfg, err := initConfig(env, *flags)
@@ -52,32 +52,17 @@ func main() {
 
 func initConfig(envVar environment.EnvVarServer, flags ServerFlags) (*config.ServerConfig, error) {
 	configPath := envVar.ConfigPath
-
-	if configPath == "" {
-		configPath = flags.ConfigPath
-	}
 	if configPath == "" {
 		configPath = "config/server_config.yaml"
+	}
+	if flags.ConfigPath != "" {
+		configPath = flags.ConfigPath
 	}
 
 	// загрузка yaml конфигурации
 	cfg, err := config.LoadServerConfig(configPath)
 	if err != nil {
 		return nil, err
-	}
-
-	// присвоение флагов
-	if flags.Address != "" {
-		cfg.GRPCAddress = flags.Address
-	}
-	if flags.LogLevel != "" {
-		cfg.Logger.Level = flags.LogLevel
-	}
-	if flags.LogFormat != "" {
-		cfg.Logger.Format = flags.LogFormat
-	}
-	if flags.DSN != "" {
-		cfg.Postgres.DSN = flags.DSN
 	}
 
 	// присвоение переменных окружения
@@ -109,6 +94,20 @@ func initConfig(envVar environment.EnvVarServer, flags ServerFlags) (*config.Ser
 		cfg.MinIO.UseSSL = envVar.MinIOUseSSL == "true" || envVar.MinIOUseSSL == "1"
 	}
 	environment.ApplyServerTLS(&cfg.TLS, envVar)
+
+	// присвоение флагов
+	if flags.Address != "" {
+		cfg.GRPCAddress = flags.Address
+	}
+	if flags.LogLevel != "" {
+		cfg.Logger.Level = flags.LogLevel
+	}
+	if flags.LogFormat != "" {
+		cfg.Logger.Format = flags.LogFormat
+	}
+	if flags.DSN != "" {
+		cfg.Postgres.DSN = flags.DSN
+	}
 
 	return cfg, nil
 }

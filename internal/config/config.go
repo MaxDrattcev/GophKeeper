@@ -3,7 +3,6 @@ package config
 import (
 	"fmt"
 	"gopkg.in/yaml.v3"
-	"log"
 	"net"
 	"net/url"
 	"os"
@@ -18,6 +17,8 @@ type ServerConfig struct {
 	Postgres    PostgresConfig `yaml:"database"`
 	JWT         JWTConfig      `yaml:"jwt"`
 	MinIO       MinIOConfig    `yaml:"minio"`
+	accessTTL   time.Duration
+	refreshTTL  time.Duration
 }
 
 // MinIOConfig contains MinIO object storage settings.
@@ -57,21 +58,39 @@ type JWTConfig struct {
 }
 
 func (s *ServerConfig) GetAccessTTL() time.Duration {
-	accessTTL, err := time.ParseDuration(s.JWT.AccessTTL)
-	if err != nil {
-		log.Printf("invalid access_ttl in config: %v, default: 5 minute", err)
-		return time.Duration(5 * time.Minute)
-	}
-	return accessTTL
+	return s.accessTTL
 }
 
 func (s *ServerConfig) GetRefreshTTL() time.Duration {
+	return s.refreshTTL
+}
+
+// FinalizeServerConfig validates derived server settings such as JWT TTL values.
+// Call it when constructing ServerConfig manually outside LoadServerConfig.
+func FinalizeServerConfig(cfg *ServerConfig) error {
+	return cfg.finalize()
+}
+
+func (s *ServerConfig) finalize() error {
+	accessTTL, err := time.ParseDuration(s.JWT.AccessTTL)
+	if err != nil {
+		return fmt.Errorf("invalid jwt.access_ttl %q: %w", s.JWT.AccessTTL, err)
+	}
+	if accessTTL <= 0 {
+		return fmt.Errorf("jwt.access_ttl must be positive")
+	}
+
 	refreshTTL, err := time.ParseDuration(s.JWT.RefreshTTL)
 	if err != nil {
-		log.Printf("invalid refresh_ttl in config: %v, default: 30 minute", err)
-		return time.Duration(30 * time.Minute)
+		return fmt.Errorf("invalid jwt.refresh_ttl %q: %w", s.JWT.RefreshTTL, err)
 	}
-	return refreshTTL
+	if refreshTTL <= 0 {
+		return fmt.Errorf("jwt.refresh_ttl must be positive")
+	}
+
+	s.accessTTL = accessTTL
+	s.refreshTTL = refreshTTL
+	return nil
 }
 
 // LoadServerConfig loads configuration for server from YAML file and initializes derived fields (e.g. DSN)
@@ -85,6 +104,9 @@ func LoadServerConfig(configPath string) (*ServerConfig, error) {
 		return nil, fmt.Errorf("failed parsing config file: %w", err)
 	}
 	config.Postgres.DSN = initDSN(config)
+	if err := config.finalize(); err != nil {
+		return nil, err
+	}
 	return &config, nil
 }
 

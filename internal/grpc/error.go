@@ -2,12 +2,26 @@ package grpc
 
 import (
 	"errors"
-	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/MaxDrattcev/GophKeeper/internal/domain"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
+
+const InternalServerErrorMsg = "internal server error"
+
+// InternalError hides internal error details from clients while preserving the cause for server logging.
+type InternalError struct {
+	Cause error
+}
+
+func (e *InternalError) Error() string {
+	return InternalServerErrorMsg
+}
+
+func (e *InternalError) GRPCStatus() *status.Status {
+	return status.New(codes.Internal, InternalServerErrorMsg)
+}
 
 func mapError(err error) error {
 	switch {
@@ -32,9 +46,12 @@ func mapError(err error) error {
 	case errors.Is(err, domain.ErrInvalidSyncChange):
 		return status.Error(codes.InvalidArgument, err.Error())
 	}
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-		return status.Error(codes.AlreadyExists, "user already exists")
+	return mapInternalError(err)
+}
+
+func mapInternalError(err error) error {
+	if err == nil {
+		return nil
 	}
-	return status.Error(codes.Internal, err.Error())
+	return &InternalError{Cause: err}
 }

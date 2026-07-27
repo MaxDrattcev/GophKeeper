@@ -47,7 +47,7 @@ func (k *KeeperServer) CreateEntry(ctx context.Context, req *gophkeeper.CreateEn
 		return nil, mapError(err)
 	}
 
-	return &gophkeeper.CreateEntryResponse{Entry: dto.EntryToProto(entry)}, nil
+	return gophkeeper.CreateEntryResponse_builder{Entry: dto.EntryToProto(entry)}.Build(), nil
 }
 
 func (k *KeeperServer) UpdateEntry(ctx context.Context, req *gophkeeper.UpdateEntryRequest) (*gophkeeper.UpdateEntryResponse, error) {
@@ -74,7 +74,7 @@ func (k *KeeperServer) UpdateEntry(ctx context.Context, req *gophkeeper.UpdateEn
 		return nil, mapError(err)
 	}
 
-	return &gophkeeper.UpdateEntryResponse{Entry: dto.EntryToProto(entry)}, nil
+	return gophkeeper.UpdateEntryResponse_builder{Entry: dto.EntryToProto(entry)}.Build(), nil
 }
 
 func (k *KeeperServer) DeleteEntry(ctx context.Context, req *gophkeeper.DeleteEntryRequest) (*gophkeeper.DeleteEntryResponse, error) {
@@ -92,7 +92,7 @@ func (k *KeeperServer) DeleteEntry(ctx context.Context, req *gophkeeper.DeleteEn
 		return nil, mapError(err)
 	}
 
-	return &gophkeeper.DeleteEntryResponse{}, nil
+	return gophkeeper.DeleteEntryResponse_builder{}.Build(), nil
 }
 
 func (k *KeeperServer) GetEntry(ctx context.Context, req *gophkeeper.GetEntryRequest) (*gophkeeper.GetEntryResponse, error) {
@@ -111,7 +111,7 @@ func (k *KeeperServer) GetEntry(ctx context.Context, req *gophkeeper.GetEntryReq
 		return nil, mapError(err)
 	}
 
-	return &gophkeeper.GetEntryResponse{Entry: dto.EntryToProto(entry)}, nil
+	return gophkeeper.GetEntryResponse_builder{Entry: dto.EntryToProto(entry)}.Build(), nil
 }
 
 func (k *KeeperServer) Sync(ctx context.Context, req *gophkeeper.SyncRequest) (*gophkeeper.SyncResponse, error) {
@@ -131,13 +131,13 @@ func (k *KeeperServer) Sync(ctx context.Context, req *gophkeeper.SyncRequest) (*
 		return nil, mapError(err)
 	}
 
-	return &gophkeeper.SyncResponse{
+	return gophkeeper.SyncResponse_builder{
 		Entries:    dto.EntriesToProto(result.RemoteChanges),
 		ServerTime: timestamppb.New(result.ServerTime),
 		Conflicts:  dto.EntriesToProto(result.Conflicts),
 		Applied:    dto.EntriesToProto(result.Applied),
 		Reconciled: dto.EntriesToProto(result.Reconciled),
-	}, nil
+	}.Build(), nil
 }
 
 func (k *KeeperServer) UploadBinary(stream gophkeeper.KeeperService_UploadBinaryServer) error {
@@ -156,7 +156,7 @@ func (k *KeeperServer) UploadBinary(stream gophkeeper.KeeperService_UploadBinary
 			break
 		}
 		if err != nil {
-			return status.Error(codes.Internal, err.Error())
+			return mapInternalError(err)
 		}
 
 		if chunk.GetEntryId() != "" {
@@ -169,7 +169,7 @@ func (k *KeeperServer) UploadBinary(stream gophkeeper.KeeperService_UploadBinary
 
 		if len(chunk.GetData()) > 0 {
 			if _, err := buffer.Write(chunk.GetData()); err != nil {
-				return status.Error(codes.Internal, err.Error())
+				return mapInternalError(err)
 			}
 		}
 	}
@@ -183,9 +183,9 @@ func (k *KeeperServer) UploadBinary(stream gophkeeper.KeeperService_UploadBinary
 		return mapError(err)
 	}
 
-	return stream.SendAndClose(&gophkeeper.UploadBinaryResponse{
+	return stream.SendAndClose(gophkeeper.UploadBinaryResponse_builder{
 		BinaryObjectKey: entry.BinaryObjectKey,
-	})
+	}.Build())
 }
 
 func (k *KeeperServer) DownloadBinary(req *gophkeeper.DownloadBinaryRequest, stream gophkeeper.KeeperService_DownloadBinaryServer) error {
@@ -210,18 +210,18 @@ func (k *KeeperServer) DownloadBinary(req *gophkeeper.DownloadBinaryRequest, str
 	for {
 		n, readErr := reader.Read(buf)
 		if n > 0 {
-			if err := stream.Send(&gophkeeper.BinaryChunk{
+			if err := stream.Send(gophkeeper.BinaryChunk_builder{
 				EntryId: entryID.String(),
 				Data:    append([]byte(nil), buf[:n]...),
-			}); err != nil {
-				return status.Error(codes.Internal, err.Error())
+			}.Build()); err != nil {
+				return mapInternalError(err)
 			}
 		}
 		if readErr == io.EOF {
 			return nil
 		}
 		if readErr != nil {
-			return status.Error(codes.Internal, readErr.Error())
+			return mapInternalError(readErr)
 		}
 	}
 }

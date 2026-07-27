@@ -9,7 +9,7 @@ server:
 storage:
   db_path: ""
   files_dir: ""
-  crypto_salt: "gophkeeper-client-salt"
+  crypto_salt: "replace-with-your-own-random-salt"
 
 logger:
   level: "info"

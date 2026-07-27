@@ -13,7 +13,7 @@ import (
 var errInvalidSyncChange = errors.New("invalid sync change")
 
 func EntryToProto(entry models.Entry) *gophkeeper.Entry {
-	return &gophkeeper.Entry{
+	return gophkeeper.Entry_builder{
 		Id:              entry.ID.String(),
 		Type:            entryTypeToProto(entry.Type),
 		Payload:         entry.Payload,
@@ -23,7 +23,7 @@ func EntryToProto(entry models.Entry) *gophkeeper.Entry {
 		CreatedAt:       timestamppb.New(entry.CreatedAt),
 		UpdatedAt:       timestamppb.New(entry.UpdatedAt),
 		BinaryObjectKey: entry.BinaryObjectKey,
-	}
+	}.Build()
 }
 
 func EntriesToProto(entries []models.Entry) []*gophkeeper.Entry {

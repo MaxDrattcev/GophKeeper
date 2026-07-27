@@ -15,5 +15,6 @@ coverage.out
 
 # секреты
 .env
+config/server_config.yaml
 certs/
 *.pem

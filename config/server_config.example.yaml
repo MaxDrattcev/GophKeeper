@@ -6,14 +6,14 @@ tls:
   key_file: "certs/server.key"
 
 logger:
-  level: "debug"
+  level: "info"
   format: "text"
 
 database:
   host: "localhost"
   port: "5432"
-  user: "maxdratcev"
-  password: "12345678"
+  user: "<DB_USER>"
+  password: "<DB_PASSWORD>"
   db_name: "goph_keeper"
   ssl_mode: "disable"
   max_conns: 10
@@ -23,13 +23,13 @@ database:
   path_migration: "file://migrations/postgres"
 
 jwt:
-  secret: "yandex-practicum-the-best"
+  secret: "<JWT_SECRET>"
   access_ttl: 5m
   refresh_ttl: 30h
 
 minio:
   endpoint: "localhost:9000"
-  access_key: "minioadmin"
-  secret_key: "minioadmin"
+  access_key: "<MINIO_ACCESS_KEY>"
+  secret_key: "<MINIO_SECRET_KEY>"
   bucket: "gophkeeper-binary"
   use_ssl: false

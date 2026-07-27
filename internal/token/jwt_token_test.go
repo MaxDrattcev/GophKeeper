@@ -10,13 +10,17 @@ import (
 )
 
 func testToken() *Token {
-	return NewToken(&config.ServerConfig{
+	cfg := &config.ServerConfig{
 		JWT: config.JWTConfig{
 			Secret:     "unit-test-secret",
 			AccessTTL:  "10m",
 			RefreshTTL: "24h",
 		},
-	})
+	}
+	if err := config.FinalizeServerConfig(cfg); err != nil {
+		panic(err)
+	}
+	return NewToken(cfg)
 }
 
 func TestBuildAndParseAccessToken(t *testing.T) {

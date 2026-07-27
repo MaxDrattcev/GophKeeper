@@ -15,13 +15,17 @@ import (
 )
 
 func testTokenService() *token.Token {
-	return token.NewToken(&config.ServerConfig{
+	cfg := &config.ServerConfig{
 		JWT: config.JWTConfig{
 			Secret:     "test-secret",
 			AccessTTL:  "5m",
 			RefreshTTL: "1h",
 		},
-	})
+	}
+	if err := config.FinalizeServerConfig(cfg); err != nil {
+		panic(err)
+	}
+	return token.NewToken(cfg)
 }
 
 func TestAuthPublicMethods(t *testing.T) {

@@ -39,12 +39,12 @@ func TestEntryRoundtrip(t *testing.T) {
 func TestSyncChangesFromProto(t *testing.T) {
 	id := uuid.New()
 	changes, err := SyncChangesFromProto([]*gophkeeper.Entry{
-		{
+		gophkeeper.Entry_builder{
 			Id:      id.String(),
 			Type:    gophkeeper.EntryType_ENTRY_TYPE_CREDENTIALS,
 			Payload: []byte("p"),
 			Version: 1,
-		},
+		}.Build(),
 	})
 	if err != nil {
 		t.Fatalf("sync changes: %v", err)
@@ -58,7 +58,7 @@ func TestSyncChangeInvalid(t *testing.T) {
 	if _, err := SyncChangeFromProto(nil); err == nil {
 		t.Fatal("expected error for nil entry")
 	}
-	if _, err := SyncChangeFromProto(&gophkeeper.Entry{Id: "bad"}); err == nil {
+	if _, err := SyncChangeFromProto(gophkeeper.Entry_builder{Id: "bad"}.Build()); err == nil {
 		t.Fatal("expected error for bad id")
 	}
 }

@@ -148,8 +148,16 @@ gophkeeper sync -p pass123
 
 | Файл | Назначение |
 |------|------------|
-| `config/server_config.yaml` | локальная разработка |
+| `config/server_config.example.yaml` | шаблон для локальной разработки |
+| `config/server_config.yaml` | ваш локальный конфиг (**не коммитить**, в `.gitignore`) |
 | `config/server_config.docker.yaml` | для docker-compose |
+
+Первый запуск без docker-compose:
+
+```bash
+cp config/server_config.example.yaml config/server_config.yaml
+# отредактируйте config/server_config.yaml — подставьте свои секреты
+```
 
 Параметры: `grpc_address`, `database`, `jwt`, `minio`.
 
@@ -259,7 +267,7 @@ make generate-certs
 make run-server-tls
 ```
 
-Или в `config/server_config.yaml`:
+Или в локальном `config/server_config.yaml` (создайте из `config/server_config.example.yaml`):
 
 ```yaml
 tls:

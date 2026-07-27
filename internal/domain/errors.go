@@ -4,6 +4,7 @@ import "errors"
 
 var (
 	ErrUserNotFound        = errors.New("user not found")
+	ErrInvalidCredentials  = errors.New("invalid credentials")
 	ErrTokenHashNotFound   = errors.New("token hash not found")
 	ErrUserExists          = errors.New("user already exists")
 	ErrTokenExpired        = errors.New("token expired")
