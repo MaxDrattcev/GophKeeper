@@ -1,10 +1,20 @@
 # бинарники
 bin/
+gophkeeper
+server
 *.exe
 *.dll
 *.so
 *.dylib
 
+# тесты
+coverage.out
+
+# IDE
+.idea/
+
 # секреты
 .env
+config/server_config.yaml
+certs/
 *.pem
