@@ -2,13 +2,14 @@ package domain
 
 import (
 	"context"
-	"github.com/MaxDrattcev/GophKeeper/internal/grpc/dto"
+
+	"github.com/MaxDrattcev/GophKeeper/internal/domain/models"
 )
 
 type UserService interface {
-	Register(ctx context.Context, auth dto.AuthInput) error
+	Register(ctx context.Context, auth models.AuthInput) error
 
-	Login(ctx context.Context, auth dto.AuthInput) (dto.JWT, error)
+	Login(ctx context.Context, auth models.AuthInput) (models.TokenPair, error)
 
-	RefreshTokens(ctx context.Context, rawRefresh string) (dto.JWT, error)
+	RefreshTokens(ctx context.Context, rawRefresh string) (models.TokenPair, error)
 }

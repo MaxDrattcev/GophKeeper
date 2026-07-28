@@ -2,7 +2,6 @@ package grpc
 
 import (
 	"context"
-	"errors"
 	"io"
 	"testing"
 	"time"
@@ -11,7 +10,6 @@ import (
 	"github.com/MaxDrattcev/GophKeeper/internal/domain"
 	"github.com/MaxDrattcev/GophKeeper/internal/domain/models"
 	"github.com/MaxDrattcev/GophKeeper/internal/grpc/authctx"
-	"github.com/MaxDrattcev/GophKeeper/internal/grpc/dto"
 	"github.com/google/uuid"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -19,36 +17,36 @@ import (
 
 type mockUserService struct {
 	registerErr error
-	loginJWT    dto.JWT
+	loginJWT    models.TokenPair
 	loginErr    error
-	refreshJWT  dto.JWT
+	refreshJWT  models.TokenPair
 	refreshErr  error
 }
 
-func (m *mockUserService) Register(_ context.Context, _ dto.AuthInput) error {
+func (m *mockUserService) Register(_ context.Context, _ models.AuthInput) error {
 	return m.registerErr
 }
 
-func (m *mockUserService) Login(_ context.Context, _ dto.AuthInput) (dto.JWT, error) {
+func (m *mockUserService) Login(_ context.Context, _ models.AuthInput) (models.TokenPair, error) {
 	return m.loginJWT, m.loginErr
 }
 
-func (m *mockUserService) RefreshTokens(_ context.Context, _ string) (dto.JWT, error) {
+func (m *mockUserService) RefreshTokens(_ context.Context, _ string) (models.TokenPair, error) {
 	return m.refreshJWT, m.refreshErr
 }
 
 func TestAuthServerRegisterLoginRefresh(t *testing.T) {
 	srv := NewAuthServer(&mockUserService{
-		loginJWT:   dto.JWT{AccessToken: "a", RefreshToken: "r"},
-		refreshJWT: dto.JWT{AccessToken: "a2", RefreshToken: "r2"},
+		loginJWT:   models.TokenPair{AccessToken: "a", RefreshToken: "r"},
+		refreshJWT: models.TokenPair{AccessToken: "a2", RefreshToken: "r2"},
 	})
 
-	_, err := srv.Register(context.Background(), &gophkeeper.RegisterRequest{Login: "u", Password: "p"})
+	_, err := srv.Register(context.Background(), gophkeeper.RegisterRequest_builder{Login: "u", Password: "p"}.Build())
 	if err != nil {
 		t.Fatalf("register: %v", err)
 	}
 
-	loginResp, err := srv.Login(context.Background(), &gophkeeper.LoginRequest{Login: "u", Password: "p"})
+	loginResp, err := srv.Login(context.Background(), gophkeeper.LoginRequest_builder{Login: "u", Password: "p"}.Build())
 	if err != nil {
 		t.Fatalf("login: %v", err)
 	}
@@ -56,7 +54,7 @@ func TestAuthServerRegisterLoginRefresh(t *testing.T) {
 		t.Fatalf("unexpected login response: %+v", loginResp)
 	}
 
-	refreshResp, err := srv.Refresh(context.Background(), &gophkeeper.RefreshRequest{RefreshToken: "r"})
+	refreshResp, err := srv.Refresh(context.Background(), gophkeeper.RefreshRequest_builder{RefreshToken: "r"}.Build())
 	if err != nil {
 		t.Fatalf("refresh: %v", err)
 	}
@@ -68,12 +66,12 @@ func TestAuthServerRegisterLoginRefresh(t *testing.T) {
 func TestAuthServerValidation(t *testing.T) {
 	srv := NewAuthServer(&mockUserService{})
 
-	_, err := srv.Register(context.Background(), &gophkeeper.RegisterRequest{Login: "", Password: "p"})
+	_, err := srv.Register(context.Background(), gophkeeper.RegisterRequest_builder{Login: "", Password: "p"}.Build())
 	if status.Code(err) != codes.InvalidArgument {
 		t.Fatalf("register validation: %v", err)
 	}
 
-	_, err = srv.Refresh(context.Background(), &gophkeeper.RefreshRequest{})
+	_, err = srv.Refresh(context.Background(), gophkeeper.RefreshRequest_builder{}.Build())
 	if status.Code(err) != codes.InvalidArgument {
 		t.Fatalf("refresh validation: %v", err)
 	}
@@ -81,15 +79,27 @@ func TestAuthServerValidation(t *testing.T) {
 
 func TestAuthServerMapsErrors(t *testing.T) {
 	srv := NewAuthServer(&mockUserService{registerErr: domain.ErrUserExists})
-	_, err := srv.Register(context.Background(), &gophkeeper.RegisterRequest{Login: "u", Password: "p"})
+	_, err := srv.Register(context.Background(), gophkeeper.RegisterRequest_builder{Login: "u", Password: "p"}.Build())
 	if status.Code(err) != codes.AlreadyExists {
 		t.Fatalf("expected already exists, got %v", err)
 	}
 
-	srv = NewAuthServer(&mockUserService{loginErr: errors.New("invalid password for user id x: mismatch")})
-	_, err = srv.Login(context.Background(), &gophkeeper.LoginRequest{Login: "u", Password: "bad"})
+	srv = NewAuthServer(&mockUserService{loginErr: domain.ErrInvalidCredentials})
+	_, err = srv.Login(context.Background(), gophkeeper.LoginRequest_builder{Login: "u", Password: "bad"}.Build())
 	if status.Code(err) != codes.Unauthenticated {
 		t.Fatalf("expected unauthenticated login, got %v", err)
+	}
+	if status.Convert(err).Message() != invalidLoginOrPasswordMsg {
+		t.Fatalf("unexpected login error message: %v", err)
+	}
+
+	srv = NewAuthServer(&mockUserService{loginErr: domain.ErrUserNotFound})
+	_, err = srv.Login(context.Background(), gophkeeper.LoginRequest_builder{Login: "missing", Password: "bad"}.Build())
+	if status.Code(err) != codes.Unauthenticated {
+		t.Fatalf("expected unauthenticated for missing user, got %v", err)
+	}
+	if status.Convert(err).Message() != invalidLoginOrPasswordMsg {
+		t.Fatalf("unexpected missing user error message: %v", err)
 	}
 }
 
@@ -157,10 +167,10 @@ func TestKeeperServerCreateAndGet(t *testing.T) {
 		},
 	})
 
-	createResp, err := srv.CreateEntry(authCtx(userID), &gophkeeper.CreateEntryRequest{
+	createResp, err := srv.CreateEntry(authCtx(userID), gophkeeper.CreateEntryRequest_builder{
 		Type:    gophkeeper.EntryType_ENTRY_TYPE_TEXT,
 		Payload: []byte("data"),
-	})
+	}.Build())
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
@@ -168,7 +178,7 @@ func TestKeeperServerCreateAndGet(t *testing.T) {
 		t.Fatalf("unexpected create response: %+v", createResp.GetEntry())
 	}
 
-	getResp, err := srv.GetEntry(authCtx(userID), &gophkeeper.GetEntryRequest{Id: entryID.String()})
+	getResp, err := srv.GetEntry(authCtx(userID), gophkeeper.GetEntryRequest_builder{Id: entryID.String()}.Build())
 	if err != nil {
 		t.Fatalf("get: %v", err)
 	}
@@ -179,9 +189,9 @@ func TestKeeperServerCreateAndGet(t *testing.T) {
 
 func TestKeeperServerRequiresAuth(t *testing.T) {
 	srv := NewKeeperServer(&mockEntryService{})
-	_, err := srv.CreateEntry(context.Background(), &gophkeeper.CreateEntryRequest{
+	_, err := srv.CreateEntry(context.Background(), gophkeeper.CreateEntryRequest_builder{
 		Type: gophkeeper.EntryType_ENTRY_TYPE_TEXT,
-	})
+	}.Build())
 	if status.Code(err) != codes.Unauthenticated {
 		t.Fatalf("expected unauthenticated, got %v", err)
 	}
@@ -193,11 +203,11 @@ func TestKeeperServerUpdateValidation(t *testing.T) {
 		updateEntry: models.Entry{ID: uuid.New(), Version: 2, Payload: []byte("new")},
 	})
 
-	_, err := srv.UpdateEntry(authCtx(userID), &gophkeeper.UpdateEntryRequest{
+	_, err := srv.UpdateEntry(authCtx(userID), gophkeeper.UpdateEntryRequest_builder{
 		Id:              uuid.New().String(),
 		Payload:         []byte("new"),
 		ExpectedVersion: 0,
-	})
+	}.Build())
 	if status.Code(err) != codes.InvalidArgument {
 		t.Fatalf("expected invalid argument for version, got %v", err)
 	}
@@ -212,7 +222,7 @@ func TestKeeperServerSync(t *testing.T) {
 		},
 	})
 
-	resp, err := srv.Sync(authCtx(userID), &gophkeeper.SyncRequest{})
+	resp, err := srv.Sync(authCtx(userID), gophkeeper.SyncRequest_builder{}.Build())
 	if err != nil {
 		t.Fatalf("sync: %v", err)
 	}
@@ -229,24 +239,24 @@ func TestKeeperServerDeleteAndErrors(t *testing.T) {
 		getErr:    domain.ErrEntryNotFound,
 	})
 
-	_, err := srv.DeleteEntry(authCtx(userID), &gophkeeper.DeleteEntryRequest{Id: entryID.String()})
+	_, err := srv.DeleteEntry(authCtx(userID), gophkeeper.DeleteEntryRequest_builder{Id: entryID.String()}.Build())
 	if err != nil {
 		t.Fatalf("delete: %v", err)
 	}
 
-	_, err = srv.GetEntry(authCtx(userID), &gophkeeper.GetEntryRequest{Id: "bad-id"})
+	_, err = srv.GetEntry(authCtx(userID), gophkeeper.GetEntryRequest_builder{Id: "bad-id"}.Build())
 	if status.Code(err) != codes.InvalidArgument {
 		t.Fatalf("expected invalid id, got %v", err)
 	}
 
-	_, err = srv.GetEntry(authCtx(userID), &gophkeeper.GetEntryRequest{Id: entryID.String()})
+	_, err = srv.GetEntry(authCtx(userID), gophkeeper.GetEntryRequest_builder{Id: entryID.String()}.Build())
 	if status.Code(err) != codes.NotFound {
 		t.Fatalf("expected not found, got %v", err)
 	}
 
-	_, err = srv.CreateEntry(authCtx(userID), &gophkeeper.CreateEntryRequest{
+	_, err = srv.CreateEntry(authCtx(userID), gophkeeper.CreateEntryRequest_builder{
 		Type: gophkeeper.EntryType_ENTRY_TYPE_UNSPECIFIED,
-	})
+	}.Build())
 	if status.Code(err) != codes.InvalidArgument {
 		t.Fatalf("expected invalid type, got %v", err)
 	}

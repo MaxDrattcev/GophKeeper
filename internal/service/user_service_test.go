@@ -10,7 +10,6 @@ import (
 	"github.com/MaxDrattcev/GophKeeper/internal/config"
 	"github.com/MaxDrattcev/GophKeeper/internal/domain"
 	"github.com/MaxDrattcev/GophKeeper/internal/domain/models"
-	"github.com/MaxDrattcev/GophKeeper/internal/grpc/dto"
 	"github.com/MaxDrattcev/GophKeeper/internal/token"
 	"github.com/google/uuid"
 )
@@ -82,13 +81,17 @@ func (m *mockRefreshRepo) Replace(_ context.Context, oldTokenID, userID uuid.UUI
 }
 
 func testServerConfig() *config.ServerConfig {
-	return &config.ServerConfig{
+	cfg := &config.ServerConfig{
 		JWT: config.JWTConfig{
 			Secret:     "test-secret",
 			AccessTTL:  "5m",
 			RefreshTTL: "1h",
 		},
 	}
+	if err := config.FinalizeServerConfig(cfg); err != nil {
+		panic(err)
+	}
+	return cfg
 }
 
 func TestUserServiceRegisterAndLogin(t *testing.T) {
@@ -97,14 +100,14 @@ func TestUserServiceRegisterAndLogin(t *testing.T) {
 	refreshRepo := newMockRefreshRepo()
 	svc := NewUserService(cfg, slog.Default(), userRepo, refreshRepo, *token.NewToken(cfg))
 
-	if err := svc.Register(context.Background(), dto.AuthInput{
+	if err := svc.Register(context.Background(), models.AuthInput{
 		Login:    "alice",
 		Password: "secret123",
 	}); err != nil {
 		t.Fatalf("register: %v", err)
 	}
 
-	jwt, err := svc.Login(context.Background(), dto.AuthInput{
+	jwt, err := svc.Login(context.Background(), models.AuthInput{
 		Login:    "alice",
 		Password: "secret123",
 	})
@@ -122,11 +125,21 @@ func TestUserServiceLoginWrongPassword(t *testing.T) {
 	refreshRepo := newMockRefreshRepo()
 	svc := NewUserService(cfg, slog.Default(), userRepo, refreshRepo, *token.NewToken(cfg))
 
-	_ = svc.Register(context.Background(), dto.AuthInput{Login: "bob", Password: "pass"})
+	_ = svc.Register(context.Background(), models.AuthInput{Login: "bob", Password: "pass"})
 
-	_, err := svc.Login(context.Background(), dto.AuthInput{Login: "bob", Password: "wrong"})
-	if err == nil {
-		t.Fatal("expected login error")
+	_, err := svc.Login(context.Background(), models.AuthInput{Login: "bob", Password: "wrong"})
+	if !errors.Is(err, domain.ErrInvalidCredentials) {
+		t.Fatalf("expected invalid credentials, got %v", err)
+	}
+}
+
+func TestUserServiceLoginUserNotFound(t *testing.T) {
+	cfg := testServerConfig()
+	svc := NewUserService(cfg, slog.Default(), newMockUserRepo(), newMockRefreshRepo(), *token.NewToken(cfg))
+
+	_, err := svc.Login(context.Background(), models.AuthInput{Login: "unknown", Password: "pass"})
+	if !errors.Is(err, domain.ErrInvalidCredentials) {
+		t.Fatalf("expected invalid credentials, got %v", err)
 	}
 }
 
@@ -137,8 +150,8 @@ func TestUserServiceRefreshTokens(t *testing.T) {
 	tok := token.NewToken(cfg)
 	svc := NewUserService(cfg, slog.Default(), userRepo, refreshRepo, *tok)
 
-	_ = svc.Register(context.Background(), dto.AuthInput{Login: "carol", Password: "pass"})
-	first, err := svc.Login(context.Background(), dto.AuthInput{Login: "carol", Password: "pass"})
+	_ = svc.Register(context.Background(), models.AuthInput{Login: "carol", Password: "pass"})
+	first, err := svc.Login(context.Background(), models.AuthInput{Login: "carol", Password: "pass"})
 	if err != nil {
 		t.Fatalf("login: %v", err)
 	}

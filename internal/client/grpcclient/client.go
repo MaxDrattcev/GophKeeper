@@ -59,10 +59,10 @@ func (c *Client) Register(ctx context.Context, login, password string) error {
 	ctx, cancel := c.withTimeout(ctx)
 	defer cancel()
 
-	_, err := c.auth.Register(ctx, &gophkeeper.RegisterRequest{
+	_, err := c.auth.Register(ctx, gophkeeper.RegisterRequest_builder{
 		Login:    login,
 		Password: password,
-	})
+	}.Build())
 	return err
 }
 
@@ -70,10 +70,10 @@ func (c *Client) Login(ctx context.Context, login, password string) (string, str
 	ctx, cancel := c.withTimeout(ctx)
 	defer cancel()
 
-	resp, err := c.auth.Login(ctx, &gophkeeper.LoginRequest{
+	resp, err := c.auth.Login(ctx, gophkeeper.LoginRequest_builder{
 		Login:    login,
 		Password: password,
-	})
+	}.Build())
 	if err != nil {
 		return "", "", err
 	}
@@ -84,9 +84,9 @@ func (c *Client) Refresh(ctx context.Context, refreshToken string) (string, stri
 	ctx, cancel := c.withTimeout(ctx)
 	defer cancel()
 
-	resp, err := c.auth.Refresh(ctx, &gophkeeper.RefreshRequest{
+	resp, err := c.auth.Refresh(ctx, gophkeeper.RefreshRequest_builder{
 		RefreshToken: refreshToken,
-	})
+	}.Build())
 	if err != nil {
 		return "", "", err
 	}
@@ -116,10 +116,10 @@ func (c *Client) Sync(ctx context.Context, accessToken string, since time.Time, 
 		sinceTS = timestamppb.New(since)
 	}
 
-	resp, err := c.keeper.Sync(ctx, &gophkeeper.SyncRequest{
+	resp, err := c.keeper.Sync(ctx, gophkeeper.SyncRequest_builder{
 		Since:        sinceTS,
 		LocalChanges: changes,
-	})
+	}.Build())
 	if err != nil {
 		return models.SyncResult{}, err
 	}
@@ -182,9 +182,11 @@ func (c *Client) UploadBinary(ctx context.Context, accessToken string, entryID u
 	for {
 		n, readErr := reader.Read(buf)
 		if n > 0 {
-			chunk := &gophkeeper.BinaryChunk{Data: append([]byte(nil), buf[:n]...)}
+			chunk := gophkeeper.BinaryChunk_builder{
+				Data: append([]byte(nil), buf[:n]...),
+			}.Build()
 			if first {
-				chunk.EntryId = entryID.String()
+				chunk.SetEntryId(entryID.String())
 				first = false
 			}
 			if err := stream.Send(chunk); err != nil {
@@ -208,9 +210,9 @@ func (c *Client) UploadBinary(ctx context.Context, accessToken string, entryID u
 
 func (c *Client) DownloadBinary(ctx context.Context, accessToken string, entryID uuid.UUID, writer io.Writer) error {
 	ctx = withAuth(ctx, accessToken)
-	stream, err := c.keeper.DownloadBinary(ctx, &gophkeeper.DownloadBinaryRequest{
+	stream, err := c.keeper.DownloadBinary(ctx, gophkeeper.DownloadBinaryRequest_builder{
 		EntryId: entryID.String(),
-	})
+	}.Build())
 	if err != nil {
 		return err
 	}

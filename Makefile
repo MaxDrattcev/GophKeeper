@@ -1,5 +1,5 @@
 .PHONY: help build build-server build-client test test-cover run-server run-client \
-        docker-up docker-down docker-logs docker-wait docker-reset migrate clean
+        docker-up docker-down docker-logs docker-wait docker-reset migrate clean generate-proto
 
 BIN_DIR      := bin
 VERSION      ?= dev
@@ -98,6 +98,13 @@ migrate: ## Apply DB migrations manually (server also migrates on start)
 
 migrate-down: ## Roll back all migrations
 	migrate -path migrations/postgres -database "$(DATABASE_URL)" down
+
+generate-proto: ## Regenerate protobuf and gRPC code with Opaque API
+	protoc --proto_path=. \
+		--go_out=. --go_opt=paths=source_relative \
+		--go_opt=default_api_level=API_OPAQUE \
+		--go-grpc_out=. --go-grpc_opt=paths=source_relative \
+		api/proto/gophkeeper/auth.proto api/proto/gophkeeper/keeper.proto
 
 clean: ## Remove build artifacts and coverage file
 	rm -rf $(BIN_DIR) coverage.out gophkeeper server

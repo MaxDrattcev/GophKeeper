@@ -72,13 +72,28 @@ minio:
 	}
 }
 
-func TestGetAccessTTLInvalid(t *testing.T) {
-	cfg := &ServerConfig{JWT: JWTConfig{AccessTTL: "invalid", RefreshTTL: "bad"}}
-	if cfg.GetAccessTTL() <= 0 {
-		t.Fatal("expected positive default ttl")
+func TestLoadServerConfigInvalidJWT(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "server.yaml")
+	content := `
+grpc_address: "localhost:8082"
+database:
+  host: "db"
+  port: "5432"
+  user: "u"
+  password: "p"
+  db_name: "gk"
+jwt:
+  secret: "secret"
+  access_ttl: invalid
+  refresh_ttl: 1h
+`
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatalf("write config: %v", err)
 	}
-	if cfg.GetRefreshTTL() <= 0 {
-		t.Fatal("expected positive refresh ttl default")
+
+	if _, err := LoadServerConfig(path); err == nil {
+		t.Fatal("expected error for invalid access_ttl")
 	}
 }
 

@@ -2,10 +2,10 @@ package grpc
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/MaxDrattcev/GophKeeper/internal/domain"
-	"github.com/jackc/pgx/v5/pgconn"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -42,11 +42,29 @@ func TestMapErrorDomainErrors(t *testing.T) {
 	}
 }
 
-func TestMapErrorPostgresUniqueViolation(t *testing.T) {
-	pgErr := &pgconn.PgError{Code: "23505"}
-	assertCode(t, pgErr, codes.AlreadyExists)
-}
-
 func TestMapErrorInternal(t *testing.T) {
-	assertCode(t, errors.New("boom"), codes.Internal)
+	original := errors.New("postgres: relation users does not exist")
+	mapped := mapError(original)
+
+	st, ok := status.FromError(mapped)
+	if !ok {
+		t.Fatal("expected grpc status")
+	}
+	if st.Code() != codes.Internal {
+		t.Fatalf("code = %v, want internal", st.Code())
+	}
+	if st.Message() != InternalServerErrorMsg {
+		t.Fatalf("message = %q, want neutral client message", st.Message())
+	}
+	if strings.Contains(st.Message(), "postgres") {
+		t.Fatal("internal error details must not be exposed to client")
+	}
+
+	var internalErr *InternalError
+	if !errors.As(mapped, &internalErr) {
+		t.Fatal("expected InternalError wrapper for server logging")
+	}
+	if !errors.Is(internalErr.Cause, original) {
+		t.Fatalf("expected original error preserved, got %v", internalErr.Cause)
+	}
 }

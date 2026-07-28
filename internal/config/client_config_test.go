@@ -44,3 +44,22 @@ func TestClientConfigDefaultTimeout(t *testing.T) {
 		t.Fatalf("default timeout = %v", cfg.GetTimeout())
 	}
 }
+
+func TestLoadClientConfigMissingCryptoSalt(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "client.yaml")
+	content := `
+server:
+  address: "localhost:9090"
+storage:
+  db_path: "/tmp/test.db"
+  files_dir: "/tmp/files"
+`
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+
+	if _, err := LoadClientConfig(path); err == nil {
+		t.Fatal("expected error when crypto_salt is missing")
+	}
+}

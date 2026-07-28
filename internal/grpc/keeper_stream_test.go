@@ -47,7 +47,10 @@ func TestKeeperUploadBinary(t *testing.T) {
 	stream := &mockUploadStream{
 		ctx: authCtx(userID),
 		chunks: []*gophkeeper.BinaryChunk{
-			{EntryId: entryID.String(), Data: []byte("chunk")},
+			gophkeeper.BinaryChunk_builder{
+				EntryId: entryID.String(),
+				Data:    []byte("chunk"),
+			}.Build(),
 		},
 	}
 
@@ -61,8 +64,10 @@ func TestKeeperUploadBinaryMissingEntryID(t *testing.T) {
 	srv := NewKeeperServer(&mockEntryService{})
 
 	stream := &mockUploadStream{
-		ctx:    authCtx(userID),
-		chunks: []*gophkeeper.BinaryChunk{{Data: []byte("chunk")}},
+		ctx: authCtx(userID),
+		chunks: []*gophkeeper.BinaryChunk{
+			gophkeeper.BinaryChunk_builder{Data: []byte("chunk")}.Build(),
+		},
 	}
 
 	if err := srv.UploadBinary(stream); err == nil {

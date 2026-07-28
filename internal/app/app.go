@@ -52,8 +52,14 @@ func NewApp(ctx context.Context, cfg *config.ServerConfig, log *slog.Logger, poo
 	entryService := service.NewEntryService(log, entryRepo, blobStorage)
 
 	serverOpts := []grpc.ServerOption{
-		grpc.ChainUnaryInterceptor(interceptor.Auth(tokenService)),
-		grpc.ChainStreamInterceptor(interceptor.AuthStream(tokenService)),
+		grpc.ChainUnaryInterceptor(
+			interceptor.Logging(log),
+			interceptor.Auth(tokenService),
+		),
+		grpc.ChainStreamInterceptor(
+			interceptor.LoggingStream(log),
+			interceptor.AuthStream(tokenService),
+		),
 	}
 	tlsCreds, err := grpctls.ServerCredentials(cfg.TLS)
 	if err != nil {
